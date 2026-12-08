@@ -37,7 +37,7 @@ flutter run       # bağlı telefonda / emülatörde çalıştırır
 4. macOS'ta iOS `Info.plist` dosyasına şu ayarları ekler: uygulama adı, Dosyalar uygulamasında görünme, yerel ağ izni metni, TR/EN dilleri.
 5. `flutter pub get` komutunu çalıştırır ve logodan uygulama ikonlarını üretir.
 
-Yayın paketi: `flutter build apk --release` / `flutter build appbundle` / `flutter build ipa`.
+Yayın paketi: `flutter build apk --release --no-tree-shake-icons` / `flutter build ipa --no-tree-shake-icons` (`file_icon` paketi yüzünden `--no-tree-shake-icons` gerekli).
 
 ## Kullanım
 
