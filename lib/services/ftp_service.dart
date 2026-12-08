@@ -37,11 +37,11 @@ class FtpService {
     port: profile.port,
     user: profile.user.isEmpty ? 'anonymous' : profile.user,
     pass: profile.password,
-    securityType: switch (profile.protocol) {
-      FtpProtocol.ftp => SecurityType.FTP,
-      FtpProtocol.ftps => SecurityType.FTPS,
-      FtpProtocol.ftpes => SecurityType.FTPES,
-    },
+    // Enum adları paket sürümüne göre FTP/ftp şeklinde değişebildiği için adla eşleştirilir.
+    securityType: SecurityType.values.firstWhere(
+      (v) => v.name.toLowerCase() == profile.protocol.name,
+      orElse: () => SecurityType.values.first,
+    ),
     timeout: 30,
   );
 
@@ -95,7 +95,7 @@ class FtpService {
       if (e.name == '.' || e.name == '..' || e.name.isEmpty) continue;
       out.add(RemoteEntry(
         name: e.name,
-        isDir: e.type == FTPEntryType.DIR,
+        isDir: e.type.name.toLowerCase() == 'dir',
         size: e.size,
         modified: e.modifyTime,
       ));
