@@ -19,7 +19,7 @@ Analyzing codedog...
    info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/state/settings.dart:1:1 • deprecated_member_use
    info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/widgets/common.dart:2:1 • deprecated_member_use
 
-18 issues found. (ran in 6.3s)
+18 issues found. (ran in 5.6s)
 Upgrading build.gradle.kts
 Running Gradle task 'assembleRelease'...                        
 Loading package information...                                                  
@@ -114,15 +114,29 @@ Loading local repository...
 [=====================                  ] 55% Unzipping... android-ndk-r28c/CHAN
 [=======================================] 100% Unzipping... android-ndk-r28c/CHA
 
-This application cannot tree shake icons fonts. It has non-constant instances of IconData.
-Target aot_android_asset_bundle failed: Error: Avoid non-constant invocations of IconData or try to build again with --no-tree-shake-icons.
-
+Caught exception: Already watching path: /opt/hostedtoolcache/flutter/stable-3.50.2-x64/flutter/packages/flutter_tools/gradle
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:compileFlutterBuildRelease' (registered by plugin 'com.android.internal.application').
-> Process 'command '/opt/hostedtoolcache/flutter/stable-3.50.2-x64/flutter/bin/flutter'' finished with non-zero exit value 1
+Execution failed for task ':file_picker:checkReleaseAarMetadata' (registered by plugin 'com.android.internal.library').
+> A failure occurred while executing com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction
+   > An issue was found when checking AAR metadata:
+
+       1.  Dependency ':flutter_plugin_android_lifecycle' requires libraries and applications that
+           depend on it to compile against version 36 or later of the
+           Android APIs.
+
+           :file_picker is currently compiled against android-34.
+
+           Recommended action: Update this project to use a newer compileSdk
+           of at least 36, for example 37.1.
+
+           Note that updating a library or application's compileSdk (which
+           allows newer APIs to be used) can be done separately from updating
+           targetSdk (which opts the app in to new runtime behavior) and
+           minSdk (which determines which devices the app can be installed
+           on).
 
 * Try:
 > Run with --stacktrace option to get the stack trace.
@@ -130,6 +144,6 @@ Execution failed for task ':app:compileFlutterBuildRelease' (registered by plugi
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 4m 6s
-Running Gradle task 'assembleRelease'...                          247.5s
+BUILD FAILED in 4m 25s
+Running Gradle task 'assembleRelease'...                          266.4s
 Gradle task assembleRelease failed with exit code 1
