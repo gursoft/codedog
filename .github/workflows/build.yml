@@ -1,0 +1,71 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      upload_testflight:
+        description: "iOS derlemesini App Store Connect'e (TestFlight) yükle"
+        type: boolean
+        default: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: ./setup.sh
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codedog-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: ./setup.sh
+      - name: Build (imzasız)
+        run: flutter build ios --release --no-codesign
+
+      # ---- App Store Connect yüklemesi ----
+      # Gerekli repo secret'ları:
+      #   APPSTORE_API_KEY_P8      (.p8 dosyasının içeriği)
+      #   APPSTORE_API_KEY_ID
+      #   APPSTORE_API_ISSUER_ID
+      #   APPLE_TEAM_ID
+      - name: Archive + TestFlight upload
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_testflight }}
+        env:
+          P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          printf '%s' "$P8" > "$KEY_PATH"
+          sed "s/__TEAM_ID__/$TEAM_ID/" ios_ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 1))
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY_PATH -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER_ID"
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" -destination 'generic/platform=iOS' \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            $AUTH archive
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa" $AUTH
