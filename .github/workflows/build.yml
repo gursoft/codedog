@@ -9,6 +9,11 @@ on:
         description: "iOS derlemesini App Store Connect'e (TestFlight) yükle"
         type: boolean
         default: false
+      ios_runner:
+        description: "iOS için macOS makinesi (ARM dolu ise Intel seçin)"
+        type: choice
+        options: [macos-15-intel, macos-latest, macos-14]
+        default: macos-15-intel
 
 permissions:
   contents: write
@@ -53,7 +58,7 @@ jobs:
             --prerelease --title "CodeDog test build ${{ github.run_number }}" --notes "Test APK (debug imzalı)."
 
   ios:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.ios_runner || 'macos-latest' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
