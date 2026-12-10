@@ -36,18 +36,9 @@ jobs:
           [ $A -eq 0 ] && [ $B -eq 0 ]
       - name: Publish CI log
         if: always()
-        run: |
-          git config user.name ci; git config user.email ci@users.noreply.github.com
-          cp ci_android.log /tmp/ci_android.log
-          cp build/app/outputs/flutter-apk/app-release.apk /tmp/codedog.apk 2>/dev/null || true
-          for i in 1 2 3; do
-            git fetch origin ci-logs 2>/dev/null && git checkout -fB ci-logs origin/ci-logs || git checkout -f --orphan ci-logs
-            git rm -rfq --cached . >/dev/null 2>&1 || true
-            cp /tmp/ci_android.log ci_android.log
-            [ -f /tmp/codedog.apk ] && cp /tmp/codedog.apk codedog.apk && git add -f codedog.apk
-            git add -f ci_android.log && git commit -qm "android log $GITHUB_RUN_NUMBER" && git push origin ci-logs && break
-            sleep 10
-          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cp build/app/outputs/flutter-apk/app-release.apk codedog.apk 2>/dev/null; .github/publish-log.sh "android log $GITHUB_RUN_NUMBER" ci_android.log codedog.apk
       - uses: actions/upload-artifact@v4
         with:
           name: codedog-android-apk
@@ -77,16 +68,9 @@ jobs:
           flutter build ios --release --no-codesign --no-tree-shake-icons 2>&1 | tee ci_ios.log
       - name: Publish CI log
         if: always()
-        run: |
-          git config user.name ci; git config user.email ci@users.noreply.github.com
-          cp ci_ios.log /tmp/ci_ios.log || echo none > /tmp/ci_ios.log
-          for i in 1 2 3; do
-            git fetch origin ci-logs 2>/dev/null && git checkout -fB ci-logs origin/ci-logs || git checkout -f --orphan ci-logs
-            git rm -rfq --cached . >/dev/null 2>&1 || true
-            cp /tmp/ci_ios.log ci_ios.log
-            git add -f ci_ios.log && git commit -qm "ios log $GITHUB_RUN_NUMBER" && git push origin ci-logs && break
-            sleep 10
-          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/publish-log.sh "ios log $GITHUB_RUN_NUMBER" ci_ios.log
 
       # ---- App Store Connect yüklemesi ----
       # Gerekli repo secret'ları:
@@ -118,13 +102,6 @@ jobs:
           grep -qE "EXPORT SUCCEEDED|Upload succeeded|Uploaded" ci_ios_upload.log
       - name: Publish upload log
         if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.upload_testflight }}
-        run: |
-          git config user.name ci; git config user.email ci@users.noreply.github.com
-          cp ci_ios_upload.log /tmp/u.log 2>/dev/null || echo "no log" > /tmp/u.log
-          for i in 1 2 3; do
-            git fetch origin ci-logs 2>/dev/null && git checkout -fB ci-logs origin/ci-logs || git checkout -f --orphan ci-logs
-            git rm -rfq --cached . >/dev/null 2>&1 || true
-            tail -c 900000 /tmp/u.log > ci_ios_upload.log
-            git add -f ci_ios_upload.log && git commit -qm "ios upload log $GITHUB_RUN_NUMBER" && git push origin ci-logs && break
-            sleep 10
-          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/publish-log.sh "ios upload log $GITHUB_RUN_NUMBER" ci_ios_upload.log
