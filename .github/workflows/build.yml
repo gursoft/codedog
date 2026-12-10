@@ -39,10 +39,12 @@ jobs:
         run: |
           git config user.name ci; git config user.email ci@users.noreply.github.com
           cp ci_android.log /tmp/ci_android.log
+          cp build/app/outputs/flutter-apk/app-release.apk /tmp/codedog.apk 2>/dev/null || true
           for i in 1 2 3; do
             git fetch origin ci-logs 2>/dev/null && git checkout -fB ci-logs origin/ci-logs || git checkout -f --orphan ci-logs
             git rm -rfq --cached . >/dev/null 2>&1 || true
             cp /tmp/ci_android.log ci_android.log
+            [ -f /tmp/codedog.apk ] && cp /tmp/codedog.apk codedog.apk && git add -f codedog.apk
             git add -f ci_android.log && git commit -qm "android log $GITHUB_RUN_NUMBER" && git push origin ci-logs && break
             sleep 10
           done
@@ -50,6 +52,14 @@ jobs:
         with:
           name: codedog-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: GitHub Release (test APK)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk CodeDog-${{ github.run_number }}.apk
+          gh release create "build-${{ github.run_number }}" "CodeDog-${{ github.run_number }}.apk" \
+            --prerelease --title "CodeDog test build ${{ github.run_number }}" --notes "Test APK (debug imzalı)."
 
   ios:
     runs-on: macos-latest
