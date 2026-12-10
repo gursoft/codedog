@@ -23,6 +23,12 @@ if command -v /usr/libexec/PlistBuddy >/dev/null 2>&1; then
   pb "Add :LSSupportsOpeningDocumentsInPlace bool true"
   pb "Add :NSLocalNetworkUsageDescription string CodeDog, yerel ağdaki FTP sunucularına bağlanmak için ağ erişimi ister."
   pb "Add :ITSAppUsesNonExemptEncryption bool false"
+  # file_picker eklentisinin bağlı kütüphaneleri için zorunlu izin açıklamaları
+  pb "Add :NSPhotoLibraryUsageDescription string CodeDog, seçtiğiniz fotoğraf ve dosyaları FTP sunucunuza yükleyebilmek için galeriye erişir."
+  pb "Add :NSCameraUsageDescription string CodeDog, dosya seçerken kamera ile çekim yapmanıza izin vermek için kameraya erişir."
+  pb "Add :NSMicrophoneUsageDescription string CodeDog, dosya seçicide video çekimi için mikrofona erişir."
+  pb "Add :NSAppleMusicUsageDescription string CodeDog, seçtiğiniz ses dosyalarını yükleyebilmek için medya arşivine erişir."
+  pb "Add :UISupportsDocumentBrowser bool true"
   pb "Add :CFBundleLocalizations array"
   pb "Add :CFBundleLocalizations:0 string tr"
   pb "Add :CFBundleLocalizations:1 string en"
