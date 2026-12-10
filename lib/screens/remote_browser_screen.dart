@@ -101,6 +101,24 @@ class _RemoteBrowserScreenState extends State<RemoteBrowserScreen> {
     }
   }
 
+  bool get _allSelected => _entries.isNotEmpty && _selected.length == _entries.length;
+
+  void _toggleAll() => setState(() {
+        if (_allSelected) {
+          _selected.clear();
+        } else {
+          _selected
+            ..clear()
+            ..addAll(_entries.map((e) => e.name));
+        }
+      });
+
+  Widget _selectAllButton(S s) => IconButton(
+        tooltip: s.t('selectAll'),
+        onPressed: _entries.isEmpty ? null : _toggleAll,
+        icon: Icon(_allSelected ? Icons.deselect : Icons.select_all),
+      );
+
   void _toggle(RemoteEntry e) => setState(() {
         if (!_selected.remove(e.name)) _selected.add(e.name);
       });
@@ -261,6 +279,7 @@ class _RemoteBrowserScreenState extends State<RemoteBrowserScreen> {
           ),
           actions: selecting
               ? [
+                  _selectAllButton(s),
                   IconButton(
                     tooltip: s.t('download'),
                     onPressed: () => _download(_selectedEntries),
@@ -274,6 +293,7 @@ class _RemoteBrowserScreenState extends State<RemoteBrowserScreen> {
                 ]
               : [
                   IconButton(tooltip: s.t('refresh'), onPressed: () => _load(_cwd), icon: const Icon(Icons.refresh)),
+                  if (!_pickMode) _selectAllButton(s),
                   IconButton(
                       tooltip: s.t('newFolder'), onPressed: _newFolder, icon: const Icon(Icons.create_new_folder_outlined)),
                   if (!_pickMode)

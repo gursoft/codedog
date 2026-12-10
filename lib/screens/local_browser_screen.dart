@@ -120,6 +120,24 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
     }
   }
 
+  bool get _allSelected => _entries.isNotEmpty && _selected.length == _entries.length;
+
+  void _toggleAll() => setState(() {
+        if (_allSelected) {
+          _selected.clear();
+        } else {
+          _selected
+            ..clear()
+            ..addAll(_entries.map((e) => e.path));
+        }
+      });
+
+  Widget _selectAllButton(S s) => IconButton(
+        tooltip: s.t('selectAll'),
+        onPressed: _entries.isEmpty ? null : _toggleAll,
+        icon: Icon(_allSelected ? Icons.deselect : Icons.select_all),
+      );
+
   void _toggle(FileSystemEntity e) => setState(() {
         if (!_selected.remove(e.path)) _selected.add(e.path);
       });
@@ -224,12 +242,14 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
             ),
           ),
           actions: [
-            if (widget.selectMode)
+            if (widget.selectMode) ...[
+              _selectAllButton(s),
               IconButton(
                 icon: const Icon(Icons.check),
                 onPressed: selecting ? () => Navigator.pop(context, _selected.toList()) : null,
-              )
-            else if (selecting) ...[
+              ),
+            ] else if (selecting) ...[
+              _selectAllButton(s),
               IconButton(
                 tooltip: s.t('sendFtp'),
                 onPressed: () => _sendFtp(_selected.toList()),
@@ -237,11 +257,22 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
               ),
               IconButton(tooltip: s.t('delete'), onPressed: _delete, icon: const Icon(Icons.delete_outline)),
             ] else ...[
+              IconButton(tooltip: s.t('refresh'), onPressed: () => _load(_dir), icon: const Icon(Icons.refresh)),
               IconButton(tooltip: s.t('newFolder'), onPressed: _newFolder, icon: const Icon(Icons.create_new_folder_outlined)),
               IconButton(tooltip: s.t('newFile'), onPressed: _newFile, icon: const Icon(Icons.note_add_outlined)),
               PopupMenuButton<String>(
-                onSelected: (v) => v == 'pick' ? _pickPhoneFolder() : _backToWorkspace(),
+                onSelected: (v) {
+                  switch (v) {
+                    case 'pick':
+                      _pickPhoneFolder();
+                    case 'ws':
+                      _backToWorkspace();
+                    case 'all':
+                      _toggleAll();
+                  }
+                },
                 itemBuilder: (_) => [
+                  PopupMenuItem(value: 'all', enabled: _entries.isNotEmpty, child: Text(s.t('selectAll'))),
                   PopupMenuItem(
                       value: 'pick', child: Text(s.t(Platform.isIOS ? 'importFiles' : 'pickFolder'))),
                   if (!inWorkspace) PopupMenuItem(value: 'ws', child: Text(s.t('workspace'))),
@@ -250,8 +281,10 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
             ],
           ],
         ),
-        body: _entries.isEmpty
-            ? Center(child: Text(s.t('empty')))
+        body: RefreshIndicator(
+          onRefresh: () async => _load(_dir),
+          child: _entries.isEmpty
+            ? ListView(children: [const SizedBox(height: 160), Center(child: Text(s.t('empty')))])
             : ListView.builder(
                 padding: const EdgeInsets.only(bottom: 24),
                 itemCount: _entries.length,
@@ -283,6 +316,7 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
                   );
                 },
               ),
+        ),
       ),
     );
   }
