@@ -123,6 +123,19 @@ class SettingsScreen extends StatelessWidget {
           title: const Text('CodeDog', style: TextStyle(fontWeight: FontWeight.w700)),
           subtitle: const Text('v1.0.0 · PHP Editor & FTP'),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.t('developer'), style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Image.asset(
+              brightness == Brightness.dark ? 'assets/logo/gursoft_logo_white.png' : 'assets/logo/gursoft_logo.png',
+              height: 36,
+            ),
+            const SizedBox(height: 8),
+            Text('© 2026 Gursoft · info@gursoft.com', style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
       ],
     );
   }
