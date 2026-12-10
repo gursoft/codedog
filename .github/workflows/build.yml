@@ -73,7 +73,7 @@ jobs:
       - name: Build (imzasız)
         run: |
           set -o pipefail
-          flutter build ios --release --no-codesign --no-tree-shake-icons 2>&1 | tee ci_ios.log
+          flutter build ios --release --no-codesign --no-tree-shake-icons --build-number=$((GITHUB_RUN_NUMBER + 1)) 2>&1 | tee ci_ios.log
       - name: Publish CI log
         if: always()
         env:
