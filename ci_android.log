@@ -16,12 +16,11 @@ Analyzing codedog...
    info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/remote_browser_screen.dart:77:20 • curly_braces_in_flow_control_structures
    info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/screens/servers_screen.dart:1:1 • deprecated_member_use
    info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/screens/settings_screen.dart:1:1 • deprecated_member_use
-  error • The method '_downloadFile' isn't defined for the type 'FtpService'. Try correcting the name to the name of an existing method, or defining a method named '_downloadFile' • lib/services/ftp_service.dart:188:15 • undefined_method
    info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/state/settings.dart:1:1 • deprecated_member_use
    info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/widgets/common.dart:2:1 • deprecated_member_use
    info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/widgets/transfer_dialog.dart:1:1 • deprecated_member_use
 
-20 issues found. (ran in 7.4s)
+19 issues found. (ran in 6.9s)
 Upgrading build.gradle.kts
 Running Gradle task 'assembleRelease'...                        
 Loading package information...                                                  
@@ -124,26 +123,13 @@ If no such version exists, report the issue to the plugin. If necessary, here is
 an issue against a plugin: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers#report-incompatible-kotlin-gradle-plugin-usage-to-plugin-authors
 
 If you are a plugin author, please migrate your plugin to Built-in Kotlin using this guide: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-plugin-authors
-lib/services/ftp_service.dart:188:15: Error: The method '_downloadFile' isn't defined for the type 'FtpService'.
- - 'FtpService' is from 'package:codedog/services/ftp_service.dart' ('lib/services/ftp_service.dart').
-Try correcting the name to the name of an existing method, or defining a method named '_downloadFile'.
-        await _downloadFile(remoteDir, name, target, (_) {});
-              ^^^^^^^^^^^^^
-Target kernel_snapshot_program failed: Exception
-
-
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':app:compileFlutterBuildRelease' (registered by plugin 'com.android.internal.application').
-> Process 'command '/opt/hostedtoolcache/flutter/stable-3.50.2-x64/flutter/bin/flutter'' finished with non-zero exit value 1
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-> Get more help at https://help.gradle.org.
-
-BUILD FAILED in 3m 53s
-Running Gradle task 'assembleRelease'...                          234.2s
-Gradle task assembleRelease failed with exit code 1
+Caught exception: Already watching path: /opt/hostedtoolcache/flutter/stable-3.50.2-x64/flutter/packages/flutter_tools/gradle
+Checking the license for package CMake 3.22.1 in /usr/local/lib/android/sdk/licenses
+License for package CMake 3.22.1 accepted.
+Preparing "Install CMake 3.22.1 v.3.22.1".
+"Install CMake 3.22.1 v.3.22.1" ready.
+Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
+"Install CMake 3.22.1 v.3.22.1" complete.
+"Install CMake 3.22.1 v.3.22.1" finished.
+Running Gradle task 'assembleRelease'...                          332.5s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (58.7MB)
