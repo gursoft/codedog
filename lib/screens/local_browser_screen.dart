@@ -35,13 +35,14 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
     _load(_dir);
   }
 
-  void _load(Directory d) {
+  /// Klasörü listeler. Başarısız olursa mevcut görünüm (ve kök) değişmez.
+  bool _load(Directory d, {Directory? newRoot}) {
     List<FileSystemEntity> list;
     try {
       list = d.listSync(followLinks: false);
     } catch (e) {
-      toast(context, S.of(context).f('error', [e]));
-      return;
+      if (mounted) toast(context, S.of(context).f('error', [e]));
+      return false;
     }
     list.sort((a, b) {
       final ad = a is Directory, bd = b is Directory;
@@ -49,15 +50,20 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
       return p.basename(a.path).toLowerCase().compareTo(p.basename(b.path).toLowerCase());
     });
     setState(() {
+      if (newRoot != null) _root = newRoot;
       _dir = d;
       _entries = list;
       _selected.clear();
     });
+    return true;
   }
 
   bool get _atRoot => p.equals(_dir.path, _root.path);
 
   Future<void> _pickPhoneFolder() async {
+    // iOS: seçilen klasöre yalnızca güvenlik kapsamlı (geçici) erişim verilir,
+    // dosya sistemi API'si onu doğrudan gezemez. Bu yüzden dosyalar içe aktarılır.
+    if (Platform.isIOS) return _importFiles();
     final s = S.of(context);
     if (!await Workspace.ensureStoragePermission()) {
       if (mounted) toast(context, s.t('storagePermission'));
@@ -65,18 +71,49 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
     }
     final path = await FilePicker.platform.getDirectoryPath();
     if (path == null || !mounted) return;
-    _root = Directory(path);
-    _load(_root);
+    final dir = Directory(path);
+    _load(dir, newRoot: dir);
   }
 
-  void _backToWorkspace() {
-    _root = Workspace.root;
-    _load(_root);
+  /// Seçilen dosyaları (file_picker'ın uygulama içine kopyaladığı) bulunulan klasöre alır.
+  Future<void> _importFiles() async {
+    final s = S.of(context);
+    final r = await FilePicker.platform.pickFiles(allowMultiple: true);
+    if (r == null || !mounted) return;
+    var n = 0;
+    for (final f in r.files) {
+      final src = f.path;
+      if (src == null) continue;
+      try {
+        await File(src).copy(p.join(_dir.path, f.name));
+        n++;
+      } catch (e) {
+        if (mounted) toast(context, s.f('error', [e]));
+      }
+    }
+    _load(_dir);
+    if (mounted) {
+      toast(context, s.f('imported', [n]));
+      if (Platform.isIOS) {
+        showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            content: Text(s.t('iosFolderHint')),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          ),
+        );
+      }
+    }
   }
+
+  void _backToWorkspace() => _load(Workspace.root, newRoot: Workspace.root);
 
   Future<void> _open(FileSystemEntity e) async {
     if (_selected.isNotEmpty || widget.selectMode && e is! Directory) return _toggle(e);
-    if (e is Directory) return _load(e);
+    if (e is Directory) {
+      _load(e);
+      return;
+    }
     if (e is File && Workspace.isTextFile(e.path)) {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => EditorScreen(file: e)));
       _load(_dir);
@@ -205,7 +242,8 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
               PopupMenuButton<String>(
                 onSelected: (v) => v == 'pick' ? _pickPhoneFolder() : _backToWorkspace(),
                 itemBuilder: (_) => [
-                  PopupMenuItem(value: 'pick', child: Text(s.t('pickFolder'))),
+                  PopupMenuItem(
+                      value: 'pick', child: Text(s.t(Platform.isIOS ? 'importFiles' : 'pickFolder'))),
                   if (!inWorkspace) PopupMenuItem(value: 'ws', child: Text(s.t('workspace'))),
                 ],
               ),

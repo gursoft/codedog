@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -190,11 +192,13 @@ class _RemoteBrowserScreenState extends State<RemoteBrowserScreen> {
             title: Text(s.t('uploadFiles')),
             onTap: () => Navigator.pop(ctx, 'files'),
           ),
-          ListTile(
-            leading: const Icon(Icons.drive_folder_upload),
-            title: Text(s.t('uploadFolder')),
-            onTap: () => Navigator.pop(ctx, 'folder'),
-          ),
+          // iOS'ta seçilen klasör doğrudan okunamaz; klasörler çalışma alanından gönderilir.
+          if (!Platform.isIOS)
+            ListTile(
+              leading: const Icon(Icons.drive_folder_upload),
+              title: Text(s.t('uploadFolder')),
+              onTap: () => Navigator.pop(ctx, 'folder'),
+            ),
           ListTile(
             leading: const Icon(Icons.workspaces_outline),
             title: Text(s.t('uploadFromWorkspace')),
