@@ -185,7 +185,9 @@ class FtpService {
   /// Editörde açmak için tek dosyayı geçici klasöre indirir.
   Future<File> downloadToTemp(String remoteDir, String name, Directory tempDir) => _run(() async {
         final target = File(p.join(tempDir.path, '${DateTime.now().microsecondsSinceEpoch}_$name'));
-        await _downloadFile(remoteDir, name, target, (_) {});
+        await _cd(remoteDir);
+        final ok = await _ftp.downloadFile(name, target);
+        if (!ok) throw Exception('download $name');
         return target;
       });
 
