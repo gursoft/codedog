@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
+import '../widgets/transfer_dialog.dart';
 import 'local_browser_screen.dart';
 import 'servers_screen.dart';
 import 'settings_screen.dart';
@@ -14,6 +15,13 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Yarım kalan aktarım varsa açılışta sor.
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkPendingTransfer(context));
+  }
 
   @override
   Widget build(BuildContext context) {

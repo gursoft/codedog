@@ -7,7 +7,9 @@ import '../l10n/strings.dart';
 import '../models/ftp_profile.dart';
 import '../services/ftp_service.dart';
 import '../services/workspace.dart';
+import '../services/transfer.dart';
 import '../widgets/common.dart';
+import '../widgets/transfer_dialog.dart';
 import 'editor_screen.dart';
 import 'local_browser_screen.dart';
 
@@ -116,7 +118,7 @@ class _RemoteBrowserScreenState extends State<RemoteBrowserScreen> {
   Widget _selectAllButton(S s) => IconButton(
         tooltip: s.t('selectAll'),
         onPressed: _entries.isEmpty ? null : _toggleAll,
-        icon: Icon(_allSelected ? Icons.deselect : Icons.select_all),
+        icon: Icon(_allSelected ? Icons.check_box : Icons.check_box_outlined),
       );
 
   void _toggle(RemoteEntry e) => setState(() {
@@ -128,9 +130,16 @@ class _RemoteBrowserScreenState extends State<RemoteBrowserScreen> {
   Future<void> _download(List<RemoteEntry> entries) async {
     final s = S.of(context);
     final target = Workspace.downloadsFor(widget.profile.name);
-    final n = await runWithProgress<int>(
+    final n = await runTransfer(
       context,
-      (cb) => _ftp.downloadEntries(_cwd, entries, target, onProgress: cb),
+      widget.profile,
+      TransferSession(
+        profileId: widget.profile.id,
+        kind: TransferKind.download,
+        sources: entries.map((e) => '${e.isDir ? 'd' : 'f'}:${e.name}').toList(),
+        localBase: target.path,
+        remoteBase: _cwd,
+      ),
     );
     if (n != null && mounted) {
       toast(context, s.f('downloaded', [n, '${s.t('workspace')}/Downloads/${widget.profile.name}']));
@@ -193,7 +202,17 @@ class _RemoteBrowserScreenState extends State<RemoteBrowserScreen> {
   Future<void> _upload(List<String> paths) async {
     if (paths.isEmpty) return;
     final s = S.of(context);
-    final n = await runWithProgress<int>(context, (cb) => _ftp.uploadPaths(paths, _cwd, onProgress: cb));
+    final n = await runTransfer(
+      context,
+      widget.profile,
+      TransferSession(
+        profileId: widget.profile.id,
+        kind: TransferKind.upload,
+        sources: paths,
+        localBase: '',
+        remoteBase: _cwd,
+      ),
+    );
     if (n != null && mounted) toast(context, s.f('uploaded', [n]));
     await _load(_cwd);
   }

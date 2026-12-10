@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'l10n/strings.dart';
 import 'screens/home_screen.dart';
+import 'services/background.dart';
 import 'services/workspace.dart';
 import 'state/profiles.dart';
 import 'state/settings.dart';
@@ -11,6 +12,7 @@ import 'state/settings.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Workspace.init();
+  BackgroundKeeper.init();
   final settings = SettingsState();
   await settings.load();
   final profiles = ProfilesState();

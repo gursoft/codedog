@@ -77,15 +77,49 @@ class FtpService {
           await _ftp.disconnect();
         } catch (_) {}
         _connected = false;
+        _cwd = null;
       });
 
   static String join(String dir, String name) => p.posix.join(dir, name);
   static String parent(String path) => path == '/' ? '/' : p.posix.dirname(path);
 
+  String? _cwd;
+
+  /// Gerekmedikçe CWD komutu göndermez (her dosyada bir tur kazanılır).
   Future<void> _cd(String dir) async {
+    if (_cwd == dir) return;
     final ok = await _ftp.changeDirectory(dir);
-    if (!ok) throw Exception('cd $dir');
+    if (!ok) {
+      _cwd = null;
+      throw Exception('cd $dir');
+    }
+    _cwd = dir;
   }
+
+  /// İptal için: kuyruğu beklemeden bağlantıyı kapatır, süren aktarım hata ile biter.
+  void abort() {
+    _connected = false;
+    _cwd = null;
+    try {
+      _ftp.disconnect();
+    } catch (_) {}
+  }
+
+  /// Tek dosya indirir (paralel aktarım işçileri için).
+  Future<void> downloadOne(String remoteDir, String name, File target) => _run(() async {
+        await _cd(remoteDir);
+        await target.parent.create(recursive: true);
+        final ok = await _ftp.downloadFile(name, target);
+        if (!ok) throw Exception('download $name');
+      });
+
+  /// Klasör oluşturur; zaten varsa hata vermez.
+  Future<void> makeDirQuiet(String parentDir, String name) => _run(() async {
+        try {
+          await _cd(parentDir);
+          await _ftp.makeDirectory(name);
+        } catch (_) {}
+      });
 
   Future<List<RemoteEntry>> _listRaw(String dir) async {
     await _cd(dir);
@@ -142,125 +176,6 @@ class FtpService {
       } else {
         await _cd(dir);
         await _ftp.deleteFile(c.name);
-      }
-    }
-  }
-
-  // ---------------------------------------------------------------- upload
-
-  /// Yerel dosya ve klasörleri (içerikleriyle birlikte) [remoteDir] içine yükler.
-  Future<int> uploadPaths(List<String> localPaths, String remoteDir, {TransferCallback? onProgress}) =>
-      _run(() async {
-        var total = 0;
-        for (final path in localPaths) {
-          total += await _countLocal(path);
-        }
-        var done = 0;
-        void tick(String name) {
-          done++;
-          onProgress?.call(TransferStatus(name, done, total));
-        }
-
-        for (final path in localPaths) {
-          final type = FileSystemEntity.typeSync(path);
-          if (type == FileSystemEntityType.directory) {
-            await _uploadDir(Directory(path), remoteDir, tick);
-          } else if (type == FileSystemEntityType.file) {
-            await _uploadFile(File(path), remoteDir, tick);
-          }
-        }
-        return done;
-      });
-
-  Future<int> _countLocal(String path) async {
-    final type = FileSystemEntity.typeSync(path);
-    if (type == FileSystemEntityType.file) return 1;
-    if (type != FileSystemEntityType.directory) return 0;
-    var n = 0;
-    await for (final e in Directory(path).list(recursive: true, followLinks: false)) {
-      if (e is File) n++;
-    }
-    return n;
-  }
-
-  Future<void> _uploadFile(File file, String remoteDir, void Function(String) tick) async {
-    await _cd(remoteDir);
-    final name = p.basename(file.path);
-    final ok = await _ftp.uploadFile(file, sRemoteName: name);
-    if (!ok) throw Exception('upload $name');
-    tick(name);
-  }
-
-  Future<void> _uploadDir(Directory dir, String remoteParent, void Function(String) tick) async {
-    final name = p.basename(dir.path);
-    final remoteDir = join(remoteParent, name);
-    await _cd(remoteParent);
-    // Klasör zaten varsa makeDirectory false döner; sorun değil.
-    try {
-      await _ftp.makeDirectory(name);
-    } catch (_) {}
-    final children = dir.listSync(followLinks: false)
-      ..sort((a, b) => a.path.compareTo(b.path));
-    for (final c in children) {
-      if (c is Directory) {
-        await _uploadDir(c, remoteDir, tick);
-      } else if (c is File) {
-        await _uploadFile(c, remoteDir, tick);
-      }
-    }
-  }
-
-  // -------------------------------------------------------------- download
-
-  /// Uzak dosya / klasörleri (alt klasörleriyle) [localDir] içine indirir.
-  Future<int> downloadEntries(String remoteDir, List<RemoteEntry> entries, Directory localDir,
-          {TransferCallback? onProgress}) =>
-      _run(() async {
-        var total = 0;
-        for (final e in entries) {
-          total += e.isDir ? await _countRemote(join(remoteDir, e.name)) : 1;
-        }
-        var done = 0;
-        void tick(String name) {
-          done++;
-          onProgress?.call(TransferStatus(name, done, total));
-        }
-
-        await localDir.create(recursive: true);
-        for (final e in entries) {
-          if (e.isDir) {
-            await _downloadDir(join(remoteDir, e.name), Directory(p.join(localDir.path, e.name)), tick);
-          } else {
-            await _downloadFile(remoteDir, e.name, File(p.join(localDir.path, e.name)), tick);
-          }
-        }
-        return done;
-      });
-
-  Future<int> _countRemote(String dir) async {
-    var n = 0;
-    for (final c in await _listRaw(dir)) {
-      n += c.isDir ? await _countRemote(join(dir, c.name)) : 1;
-    }
-    return n;
-  }
-
-  Future<void> _downloadFile(String remoteDir, String name, File target, void Function(String) tick) async {
-    await _cd(remoteDir);
-    await target.parent.create(recursive: true);
-    final ok = await _ftp.downloadFile(name, target);
-    if (!ok) throw Exception('download $name');
-    tick(name);
-  }
-
-  Future<void> _downloadDir(String remoteDir, Directory localDir, void Function(String) tick) async {
-    await localDir.create(recursive: true);
-    final children = await _listRaw(remoteDir);
-    for (final c in children) {
-      if (c.isDir) {
-        await _downloadDir(join(remoteDir, c.name), Directory(p.join(localDir.path, c.name)), tick);
-      } else {
-        await _downloadFile(remoteDir, c.name, File(p.join(localDir.path, c.name)), tick);
       }
     }
   }

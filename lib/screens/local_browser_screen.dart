@@ -135,7 +135,7 @@ class _LocalBrowserScreenState extends State<LocalBrowserScreen> {
   Widget _selectAllButton(S s) => IconButton(
         tooltip: s.t('selectAll'),
         onPressed: _entries.isEmpty ? null : _toggleAll,
-        icon: Icon(_allSelected ? Icons.deselect : Icons.select_all),
+        icon: Icon(_allSelected ? Icons.check_box : Icons.check_box_outlined),
       );
 
   void _toggle(FileSystemEntity e) => setState(() {
