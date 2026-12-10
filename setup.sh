@@ -14,6 +14,9 @@ for f in android/app/build.gradle android/app/build.gradle.kts; do
   [ -f "$f" ] && sed -i.bak -E 's/minSdk( =|) *flutter\.minSdkVersion/minSdk\1 23/' "$f" && rm -f "$f.bak"
 done
 
+# 3b) iOS: yalnızca iPhone (iPad desteği kapalı)
+[ -f ios/Runner.xcodeproj/project.pbxproj ] && sed -i.bak 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' ios/Runner.xcodeproj/project.pbxproj && rm -f ios/Runner.xcodeproj/project.pbxproj.bak
+
 # 4) iOS Info.plist ayarları (yalnızca macOS'ta)
 PLIST=ios/Runner/Info.plist
 if command -v /usr/libexec/PlistBuddy >/dev/null 2>&1; then
