@@ -43,7 +43,7 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: cp build/app/outputs/flutter-apk/app-release.apk codedog.apk 2>/dev/null; .github/publish-log.sh "android log $GITHUB_RUN_NUMBER" ci_android.log codedog.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk codedog.apk 2>/dev/null || true; .github/publish-log.sh "android log $GITHUB_RUN_NUMBER" ci_android.log codedog.apk
       - uses: actions/upload-artifact@v4
         with:
           name: codedog-android-apk
