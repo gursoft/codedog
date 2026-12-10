@@ -22,6 +22,7 @@ if command -v /usr/libexec/PlistBuddy >/dev/null 2>&1; then
   pb "Add :UIFileSharingEnabled bool true"
   pb "Add :LSSupportsOpeningDocumentsInPlace bool true"
   pb "Add :NSLocalNetworkUsageDescription string CodeDog, yerel ağdaki FTP sunucularına bağlanmak için ağ erişimi ister."
+  pb "Add :ITSAppUsesNonExemptEncryption bool false"
   pb "Add :CFBundleLocalizations array"
   pb "Add :CFBundleLocalizations:0 string tr"
   pb "Add :CFBundleLocalizations:1 string en"
