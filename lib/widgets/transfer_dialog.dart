@@ -6,6 +6,7 @@ import '../models/ftp_profile.dart';
 import '../services/background.dart';
 import '../services/transfer.dart';
 import '../state/profiles.dart';
+import '../state/settings.dart';
 import 'common.dart';
 
 /// Aktarımı ilerleme + iptal penceresiyle çalıştırır. Kesilirse kaldığı yerden
@@ -15,6 +16,7 @@ Future<int?> runTransfer(BuildContext context, FtpProfile profile, TransferSessi
   final cancel = CancelToken();
   final progress = ValueNotifier<TransferProgress?>(null);
   final nav = Navigator.of(context, rootNavigator: true);
+  final connections = context.read<SettingsState>().effectiveConnections;
 
   await session.save();
   await BackgroundKeeper.start('CodeDog', s.t('transferring'));
@@ -58,7 +60,7 @@ Future<int?> runTransfer(BuildContext context, FtpProfile profile, TransferSessi
   Object? error;
   var lastNotify = DateTime.now();
   try {
-    result = await TransferRunner(profile, session).run(
+    result = await TransferRunner(profile, session, connections: connections).run(
       cancel: cancel,
       onProgress: (pr) {
         progress.value = pr;

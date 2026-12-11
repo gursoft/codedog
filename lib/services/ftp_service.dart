@@ -32,7 +32,9 @@ class FtpService {
   FtpService(this.profile);
 
   final FtpProfile profile;
-  late final FTPConnect _ftp = FTPConnect(
+  late FTPConnect _ftp = _create();
+
+  FTPConnect _create() => FTPConnect(
     profile.host,
     port: profile.port,
     user: profile.user.isEmpty ? 'anonymous' : profile.user,
@@ -46,6 +48,36 @@ class FtpService {
   );
 
   bool _connected = false;
+  bool _aborted = false;
+
+  /// Kontrol bağlantısını tamamen yeniler. Kütüphane bir aktarım sonrası sunucu
+  /// cevaplarını kaydırırsa (ör. "RangeError ... -1") temiz bir oturum açar.
+  Future<void> _reconnectRaw() async {
+    try {
+      await _ftp.disconnect();
+    } catch (_) {}
+    _ftp = _create();
+    _cwd = null;
+    _connected = false;
+    final ok = await _ftp.connect();
+    if (!ok) throw Exception('Login failed');
+    try {
+      await _ftp.setTransferType(TransferType.binary);
+    } catch (_) {}
+    _connected = true;
+  }
+
+  /// Tekrarlanabilir işlemler: hata olursa bir kez yeniden bağlanıp yeniden dener.
+  Future<T> _runRetry<T>(Future<T> Function() job) => _run(() async {
+        try {
+          return await job();
+        } catch (_) {
+          if (_aborted) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+          await _reconnectRaw();
+          return await job();
+        }
+      });
   Future<void> _lock = Future.value();
 
   /// FTP protokolü aynı anda tek komut çalıştırır; işlemleri sıraya koyar.
@@ -98,6 +130,7 @@ class FtpService {
 
   /// İptal için: kuyruğu beklemeden bağlantıyı kapatır, süren aktarım hata ile biter.
   void abort() {
+    _aborted = true;
     _connected = false;
     _cwd = null;
     try {
@@ -106,7 +139,7 @@ class FtpService {
   }
 
   /// Tek dosya indirir (paralel aktarım işçileri için).
-  Future<void> downloadOne(String remoteDir, String name, File target) => _run(() async {
+  Future<void> downloadOne(String remoteDir, String name, File target) => _runRetry(() async {
         await _cd(remoteDir);
         await target.parent.create(recursive: true);
         final ok = await _ftp.downloadFile(name, target);
@@ -114,7 +147,7 @@ class FtpService {
       });
 
   /// Klasör oluşturur; zaten varsa hata vermez.
-  Future<void> makeDirQuiet(String parentDir, String name) => _run(() async {
+  Future<void> makeDirQuiet(String parentDir, String name) => _runRetry(() async {
         try {
           await _cd(parentDir);
           await _ftp.makeDirectory(name);
@@ -141,7 +174,7 @@ class FtpService {
     return out;
   }
 
-  Future<List<RemoteEntry>> list(String dir) => _run(() => _listRaw(dir));
+  Future<List<RemoteEntry>> list(String dir) => _runRetry(() => _listRaw(dir));
 
   Future<void> makeDir(String parentDir, String name) => _run(() async {
         await _cd(parentDir);
@@ -183,7 +216,7 @@ class FtpService {
   // ---------------------------------------------------- single-file helpers
 
   /// Editörde açmak için tek dosyayı geçici klasöre indirir.
-  Future<File> downloadToTemp(String remoteDir, String name, Directory tempDir) => _run(() async {
+  Future<File> downloadToTemp(String remoteDir, String name, Directory tempDir) => _runRetry(() async {
         final target = File(p.join(tempDir.path, '${DateTime.now().microsecondsSinceEpoch}_$name'));
         await _cd(remoteDir);
         final ok = await _ftp.downloadFile(name, target);
@@ -192,7 +225,7 @@ class FtpService {
       });
 
   /// Editörden kaydedilen dosyayı sunucuya geri yükler (aynı adla).
-  Future<void> uploadAs(File local, String remoteDir, String remoteName) => _run(() async {
+  Future<void> uploadAs(File local, String remoteDir, String remoteName) => _runRetry(() async {
         await _cd(remoteDir);
         final ok = await _ftp.uploadFile(local, sRemoteName: remoteName);
         if (!ok) throw Exception('upload $remoteName');

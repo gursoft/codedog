@@ -197,8 +197,7 @@ class TransferRunner {
     var active = 0;
     Object? failure;
 
-    Future<void> lister(FtpService start) async {
-      var c = start;
+    Future<void> lister(FtpService c) async {
       while (failure == null) {
         if (cancel.cancelled) throw TransferCancelled();
         if (queue.isEmpty) {
@@ -210,18 +209,7 @@ class TransferRunner {
         active++;
         try {
           await Directory(local).create(recursive: true);
-          List<RemoteEntry> entries;
-          try {
-            entries = await c.list(remote);
-          } catch (_) {
-            if (cancel.cancelled) rethrow;
-            await Future<void>.delayed(const Duration(milliseconds: 600));
-            final fresh = await _reconnect(conns, c);
-            if (fresh == null) rethrow;
-            c = fresh;
-            entries = await c.list(remote);
-          }
-          for (final e in entries) {
+          for (final e in await c.list(remote)) {
             if (e.isDir) {
               queue.add((FtpService.join(remote, e.name), p.join(local, e.name)));
             } else {
@@ -273,91 +261,46 @@ class TransferRunner {
 
   // -------------------------------------------------------------- transfer
 
-  /// Kopan bağlantıyı yenisiyle değiştirir (iptal listesinde de günceller).
-  Future<FtpService?> _reconnect(List<FtpService> conns, FtpService old) async {
-    old.abort();
-    final fresh = FtpService(profile);
-    try {
-      await fresh.connect();
-    } catch (_) {
-      return null;
-    }
-    final i = conns.indexOf(old);
-    if (i >= 0) {
-      conns[i] = fresh;
-    } else {
-      conns.add(fresh);
-    }
-    return fresh;
-  }
-
   Future<void> _transfer(
       List<FtpService> conns, void Function(TransferProgress) onProgress, CancelToken cancel) async {
     final queue = session.items.where((i) => !i.done).toList().reversed.toList(); // removeLast = sıradaki
     var done = session.done;
     final total = session.total;
     var sinceSave = 0;
-    var activeWorkers = conns.length;
-    Object? lastError;
     onProgress(TransferProgress(scanning: false, done: done, total: total, current: ''));
 
-    Future<void> worker(FtpService start) async {
-      FtpService? c = start;
-      try {
-        while (true) {
+    Object? failure;
+
+    Future<void> worker(FtpService c) async {
+      while (failure == null) {
+        if (cancel.cancelled) throw TransferCancelled();
+        if (queue.isEmpty) return;
+        final it = queue.removeLast();
+        onProgress(TransferProgress(scanning: false, done: done, total: total, current: it.name));
+        try {
+          // FtpService hata olursa bir kez yeniden bağlanıp dener.
+          if (session.kind == TransferKind.download) {
+            await c.downloadOne(it.remoteDir, it.name, File(it.local));
+          } else {
+            await c.uploadAs(File(it.local), it.remoteDir, it.name);
+          }
+        } catch (e) {
           if (cancel.cancelled) throw TransferCancelled();
-          if (queue.isEmpty) return;
-          final it = queue.removeLast();
-          onProgress(TransferProgress(scanning: false, done: done, total: total, current: it.name));
-          var attempt = 0;
-          while (true) {
-            try {
-              if (session.kind == TransferKind.download) {
-                await c!.downloadOne(it.remoteDir, it.name, File(it.local));
-              } else {
-                await c!.uploadAs(File(it.local), it.remoteDir, it.name);
-              }
-              break;
-            } catch (e) {
-              if (cancel.cancelled) throw TransferCancelled();
-              lastError = e;
-              attempt++;
-              // Sunucu fazla bağlantıyı kesiyor olabilir: diğer işçiler varsa bu işçi
-              // dosyayı kuyruğa geri bırakıp çekilir (paralellik otomatik azalır).
-              if (attempt >= 3 || (attempt >= 2 && activeWorkers > 1)) {
-                queue.add(it);
-                return;
-              }
-              await Future<void>.delayed(Duration(milliseconds: 600 * attempt));
-              c = await _reconnect(conns, c!);
-              if (c == null) {
-                queue.add(it);
-                return;
-              }
-            }
-          }
-          it.done = true;
-          done++;
-          onProgress(TransferProgress(scanning: false, done: done, total: total, current: it.name));
-          if (++sinceSave >= 10) {
-            sinceSave = 0;
-            await session.save();
-          }
+          failure ??= e;
+          return;
         }
-      } finally {
-        activeWorkers--;
+        it.done = true;
+        done++;
+        onProgress(TransferProgress(scanning: false, done: done, total: total, current: it.name));
+        if (++sinceSave >= 10) {
+          sinceSave = 0;
+          await session.save();
+        }
       }
     }
 
     await Future.wait(List.of(conns).map(worker));
     if (cancel.cancelled) throw TransferCancelled();
-    // Tüm işçiler çekildiyse ve hâlâ dosya varsa: tek bağlantıyla son bir tur dene.
-    if (queue.isNotEmpty) {
-      final solo = await _reconnect(conns, conns.first);
-      if (solo == null) throw lastError ?? Exception('connection');
-      activeWorkers = 1;
-      await worker(solo);
-      if (queue.isNotEmpty) throw lastError ?? Exception('transfer');
-    }
+    if (failure != null) throw failure!;
   }
 }

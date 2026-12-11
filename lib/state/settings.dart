@@ -47,6 +47,11 @@ class SettingsState extends ChangeNotifier {
   bool wordWrap = false;
   double fontSize = 14;
 
+  /// Aktarımlarda aynı anda kaç FTP bağlantısı kullanılacağı.
+  bool multiConnection = true;
+  int connectionCount = 3;
+  int get effectiveConnections => multiConnection ? connectionCount : 1;
+
   final Map<Tok, Color> darkColors = Map.of(SyntaxDefaults.dark);
   final Map<Tok, Color> lightColors = Map.of(SyntaxDefaults.light);
 
@@ -61,6 +66,8 @@ class SettingsState extends ChangeNotifier {
     lineNumbers = _prefs.getBool('lineNumbers') ?? true;
     wordWrap = _prefs.getBool('wordWrap') ?? false;
     fontSize = _prefs.getDouble('fontSize') ?? 14;
+    multiConnection = _prefs.getBool('multiConnection') ?? true;
+    connectionCount = (_prefs.getInt('connectionCount') ?? 3).clamp(2, 8);
     for (final t in Tok.values) {
       final d = _prefs.getInt('c_dark_${t.name}');
       if (d != null) darkColors[t] = Color(d);
@@ -96,6 +103,18 @@ class SettingsState extends ChangeNotifier {
   void setWordWrap(bool v) {
     wordWrap = v;
     _prefs.setBool('wordWrap', v);
+    notifyListeners();
+  }
+
+  void setMultiConnection(bool v) {
+    multiConnection = v;
+    _prefs.setBool('multiConnection', v);
+    notifyListeners();
+  }
+
+  void setConnectionCount(int v) {
+    connectionCount = v.clamp(2, 8);
+    _prefs.setInt('connectionCount', connectionCount);
     notifyListeners();
   }
 

@@ -83,6 +83,27 @@ class SettingsScreen extends StatelessWidget {
             onChanged: st.setFontSize,
           ),
         ),
+        _Header(s.t('transfers')),
+        SwitchListTile(
+          secondary: const Icon(Icons.call_split),
+          title: Text(s.t('multiConnection')),
+          subtitle: Text(s.t('multiConnectionDesc')),
+          value: st.multiConnection,
+          onChanged: st.setMultiConnection,
+        ),
+        if (st.multiConnection)
+          ListTile(
+            leading: const Icon(Icons.lan_outlined),
+            title: Text(s.f('connectionCount', [st.connectionCount])),
+            subtitle: Slider(
+              value: st.connectionCount.toDouble(),
+              min: 2,
+              max: 8,
+              divisions: 6,
+              label: '${st.connectionCount}',
+              onChanged: (v) => st.setConnectionCount(v.round()),
+            ),
+          ),
         _Header(s.t('syntaxColors')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
