@@ -277,17 +277,25 @@ class TransferRunner {
         if (queue.isEmpty) return;
         final it = queue.removeLast();
         onProgress(TransferProgress(scanning: false, done: done, total: total, current: it.name));
-        try {
-          // FtpService hata olursa bir kez yeniden bağlanıp dener.
-          if (session.kind == TransferKind.download) {
-            await c.downloadOne(it.remoteDir, it.name, File(it.local));
-          } else {
-            await c.uploadAs(File(it.local), it.remoteDir, it.name);
+        // Her denemede FtpService ayrıca bir kez yeniden bağlanır. Sunucu bağlantıyı
+        // kesiyorsa artan aralıklarla (1, 2, 4 sn) toplam 4 kez denenir.
+        for (var attempt = 1;; attempt++) {
+          try {
+            if (session.kind == TransferKind.download) {
+              await c.downloadOne(it.remoteDir, it.name, File(it.local));
+            } else {
+              await c.uploadAs(File(it.local), it.remoteDir, it.name);
+            }
+            break;
+          } catch (e) {
+            if (cancel.cancelled) throw TransferCancelled();
+            if (attempt >= 4 || failure != null) {
+              failure ??= e;
+              return;
+            }
+            await Future<void>.delayed(Duration(seconds: 1 << (attempt - 1)));
+            if (cancel.cancelled) throw TransferCancelled();
           }
-        } catch (e) {
-          if (cancel.cancelled) throw TransferCancelled();
-          failure ??= e;
-          return;
         }
         it.done = true;
         done++;
