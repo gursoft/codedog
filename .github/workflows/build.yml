@@ -58,7 +58,7 @@ jobs:
             --prerelease --title "CodeDog test build ${{ github.run_number }}" --notes "Test APK (debug imzalı)."
 
   ios:
-    runs-on: ${{ inputs.ios_runner || 'macos-latest' }}
+    runs-on: ${{ inputs.ios_runner || 'macos-15-intel' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -87,7 +87,7 @@ jobs:
       #   APPSTORE_API_ISSUER_ID
       #   APPLE_TEAM_ID
       - name: Archive + TestFlight upload
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_testflight }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.upload_testflight) || contains(github.event.head_commit.message, '[testflight]') }}
         env:
           P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
           KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
@@ -110,7 +110,7 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa" $AUTH 2>&1 | tee -a ci_ios_upload.log
           grep -qE "EXPORT SUCCEEDED|Upload succeeded|Uploaded" ci_ios_upload.log
       - name: Publish upload log
-        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.upload_testflight }}
+        if: ${{ always() && ((github.event_name == 'workflow_dispatch' && inputs.upload_testflight) || contains(github.event.head_commit.message, '[testflight]')) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/publish-log.sh "ios upload log $GITHUB_RUN_NUMBER" ci_ios_upload.log
